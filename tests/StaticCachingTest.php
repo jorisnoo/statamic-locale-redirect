@@ -1,0 +1,47 @@
+<?php
+
+use Illuminate\Http\Request;
+use Statamic\Facades\Site;
+use Statamic\StaticCaching\Cacher;
+use Statamic\StaticCaching\UrlExcluder;
+
+beforeEach(function () {
+    config([
+        'statamic.system.multisite' => true,
+        'statamic.editions.pro' => true,
+        'statamic.static_caching.strategy' => 'half',
+        'statamic.static_caching.ignore_query_strings' => true,
+    ]);
+
+    Site::setSites([
+        'en' => ['name' => 'English', 'url' => '/en', 'locale' => 'en_US'],
+        'fr' => ['name' => 'French', 'url' => '/fr', 'locale' => 'fr_FR'],
+    ]);
+});
+
+function isStaticallyCached(string $url): bool
+{
+    return app(Cacher::class)->hasCachedPage(Request::create($url));
+}
+
+test('site homes stay cacheable', function () {
+    $this->get('/en');
+    $this->get('/fr');
+
+    expect(isStaticallyCached('http://localhost/en'))->toBeTrue()
+        ->and(isStaticallyCached('http://localhost/fr'))->toBeTrue();
+});
+
+test('the root is never served from the static cache', function () {
+    $this->get('/?locale_redirect=off')->assertNotFound();
+
+    expect(isStaticallyCached('http://localhost/'))->toBeFalse();
+    $this->get('/', ['Accept-Language' => 'fr'])->assertRedirect('/fr');
+});
+
+test('configured exclusions still apply', function () {
+    config(['statamic.static_caching.exclude.urls' => ['/private']]);
+
+    expect(app(UrlExcluder::class)->isExcluded('http://localhost/en/private'))->toBeTrue()
+        ->and(app(UrlExcluder::class)->isExcluded('http://localhost/en/public'))->toBeFalse();
+});
