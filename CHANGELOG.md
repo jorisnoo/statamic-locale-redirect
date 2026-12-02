@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.3.1] - 2026-12-02
+
+### Fixed
+
+- Multisites with path prefixes, such as `/de` and `/fr`, statically cache their homepages again. The addon added `/` to `static_caching.exclude`, but Statamic matches exclusions against the URL relative to the current site, so `/` excluded every site's homepage instead of the root. The addon now wraps the bound static cache excluder instead: it excludes only the root, whatever its query string, and still applies the configured exclusions. This works the same on Statamic 5 and 6.
+
 ## [0.3.0] - 2026-11-19
 
 ### Changed
