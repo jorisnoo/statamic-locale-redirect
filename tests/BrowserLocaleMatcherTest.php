@@ -76,3 +76,23 @@ test('quality weights are case insensitive, bounded and must be positive', funct
     ['fr;q=-0.1', null],
     ['en;q=1, fr;q=2', 'en'],
 ]);
+
+test('regional fallback respects explicit rejections', function ($header, $expected) {
+    expect((new BrowserLocaleMatcher())->match(['fr_FR', 'en_GB'], $header))->toBe($expected);
+})->with([
+    ['fr-CA, en-GB;q=0.9, fr-FR;q=0', 'en_GB'],
+    ['fr, FR_fr;Q=0', null],
+    ['fr-CA, fr;q=0', null],
+    ['fr-FR, fr;q=0', 'fr_FR'],
+]);
+
+test('the most specific language range controls script and wildcard fallback', function ($header, $expected) {
+    expect((new BrowserLocaleMatcher())->match(['zh_Hant_TW', 'en_GB'], $header))->toBe($expected);
+})->with([
+    ['zh-CN, en-GB;q=0.9, zh-Hant;q=0', 'en_GB'],
+    ['zh-CN, en-GB;q=0.9, *;q=0', 'en_GB'],
+    ['zh-Hant, zh;q=0, *;q=0', 'zh_Hant_TW'],
+    ['zh, zh-Hant;q=0.1, en;q=0.8', 'en_GB'],
+    ['*, zh-Hant;q=0', 'en_GB'],
+    ['zh-CN, *;q=0', null],
+]);

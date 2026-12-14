@@ -31,7 +31,7 @@ Only `GET` and `HEAD` requests handled by Statamic's frontend catch-all are elig
 
 At the application root, the addon considers sites on the request's configured origin (scheme, host and port). Relative site URLs and a relative `fallback` are resolved against `APP_URL`, so include your application mount path there. A dedicated domain keeps its own homepage, even when the browser asks for another language.
 
-Language preferences are considered in quality order. An exact locale (e.g. `en-GB`) wins before a language-only match; ties use site definition order, default site first. A match gets a temporary `302`. If nothing matches, the addon uses `fallback`, or the first site on the current origin. It never redirects to the same homepage. Both redirects and passthrough homepage responses vary on `Accept-Language`.
+Language preferences are considered in quality order. The most specific matching range takes precedence, so a zero weight on a language, script or wildcard excludes matching variants unless a more specific preference allows them. An exact locale (e.g. `en-GB`) wins before a language-only match; ties use site definition order, default site first. A match gets a temporary `302`. If nothing matches, the addon uses `fallback`, or the first site on the current origin. It never redirects to the same homepage. Both redirects and passthrough homepage responses vary on `Accept-Language`.
 
 When a root site shares its origin with prefixed locales, link to `/?locale_redirect=off` in your language switcher to explicitly select the root homepage regardless of browser preferences. Statamic token requests also bypass language negotiation.
 

@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.3.2] - 2026-12-14
+
+### Fixed
+
+- Respect language, script, region and wildcard exclusions during browser locale fallback. More specific language preferences override broader ranges, including those with a zero weight.
+
 ## [0.3.1] - 2026-12-02
 
 ### Fixed
