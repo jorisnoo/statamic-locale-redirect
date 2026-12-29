@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.3.3] - 2026-12-29
+
+### Fixed
+
+- With `redirect_unprefixed` and Statamic's `half` static cache, old links redirect again once their page is published, even if the cache still holds an earlier page or 404. 404s for these paths are no longer cached.
+
 ## [0.3.2] - 2026-12-14
 
 ### Fixed
