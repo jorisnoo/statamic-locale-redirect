@@ -37,6 +37,9 @@
             "Noo\\LocaleRedirect\\Tests\\": "tests"
         }
     },
+    "scripts": {
+        "test": "vendor/bin/pest"
+    },
     "extra": {
         "statamic": {
             "name": "Locale Redirect",

@@ -82,6 +82,8 @@ Migration is scoped to the default site's configured origin. On that origin, any
 
 Both migration and language redirects retain the original query string, including duplicate keys, order and encoding. The root stays with language negotiation, and unmatched paths, drafts and methods other than `GET` and `HEAD` fall through.
 
+With `redirect_unprefixed` enabled, Statamic's `half` static cache skips 404s for these unclaimed paths. Once the entry is published, the old link redirects even if the cache still holds an earlier page or 404.
+
 ## Testing
 
 ```bash

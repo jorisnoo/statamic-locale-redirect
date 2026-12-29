@@ -24,6 +24,8 @@ class UnprefixedUrlRedirectMiddleware
         $entry = Entry::findByUri('/' . ltrim($request->path(), '/'), $site->handle());
 
         if ($entry?->status() !== 'published') {
+            $request->attributes->set(self::class, true);
+
             return $next($request);
         }
 
