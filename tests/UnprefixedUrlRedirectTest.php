@@ -1,9 +1,11 @@
 <?php
 
+use Illuminate\Contracts\Debug\ExceptionHandler;
 use Statamic\Facades\Collection;
 use Statamic\Facades\Entry;
 use Statamic\Facades\Site;
 use Statamic\Testing\Concerns\PreventsSavingStacheItemsToDisk;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 uses(PreventsSavingStacheItemsToDisk::class);
 
@@ -46,6 +48,80 @@ test('it does not redirect unpublished entries', function () {
 
 test('it lets unknown urls fall through', function () {
     $this->get('/missing')->assertNotFound();
+});
+
+test('an old link redirects as soon as its entry is published', function ($slug) {
+    config(['statamic.static_caching.strategy' => 'half']);
+    $path = '/' . $slug;
+    $entry = Entry::findByUri($path, 'de');
+
+    if ($entry?->published()) {
+        $this->get($path)->assertStatus(301);
+        $entry->published(false)->save();
+    }
+
+    $this->get($path)->assertNotFound();
+
+    $entry ??= Entry::make()->collection('pages')->locale('de')->slug($slug);
+    $entry->set('template', 'welcome')->published(true)->save();
+
+    $this->get($path)->assertStatus(301)->assertRedirect('/de' . $path);
+    $this->get('/de' . $path)->assertOk();
+})->with([
+    'draft' => 'draft',
+    'republished' => 'about',
+    'newly created' => 'missing',
+]);
+
+test('publishing while the 404 is being rendered does not leave a stale response', function () {
+    config(['statamic.static_caching.strategy' => 'half']);
+    app(ExceptionHandler::class)->renderable(function (NotFoundHttpException $exception) {
+        Entry::findByUri('/draft', 'de')->published(true)->save();
+
+        return response('Custom error page', 404);
+    });
+
+    $this->get('/draft')->assertNotFound()->assertSee('Custom error page');
+    $this->get('/draft')->assertStatus(301)->assertRedirect('/de/draft');
+});
+
+test('a scheduled old link starts redirecting without a save or cache clear', function () {
+    config(['statamic.static_caching.strategy' => 'half']);
+    Collection::make('news')->routes('news/{slug}')->sites(['de'])
+        ->dated(true)->futureDateBehavior('private')->save();
+    Entry::make()->collection('news')->locale('de')->slug('update')->date(now()->addDay())->save();
+
+    $this->get('/news/update')->assertNotFound();
+    $this->travel(30)->days();
+
+    $this->get('/news/update')->assertStatus(301)->assertRedirect('/de/news/update');
+});
+
+test('cached misses cannot hide query variants of an old link', function ($ignoreQuery) {
+    config([
+        'statamic.static_caching.strategy' => 'half',
+        'statamic.static_caching.ignore_query_strings' => $ignoreQuery,
+    ]);
+    $this->get('/draft?x=a%20b&x=c&flag')->assertNotFound();
+    Entry::findByUri('/draft', 'de')->published(true)->save();
+
+    $this->head('/draft?x=a%20b&x=c&flag')->assertStatus(301)
+        ->assertHeader('Location', 'http://localhost/de/draft?x=a%20b&x=c&flag');
+    $this->get('/draft')->assertStatus(301)->assertRedirect('/de/draft');
+})->with([true, false]);
+
+test('old links on a custom port recover when background recaching normalizes the url', function () {
+    config([
+        'app.url' => 'http://localhost:8001',
+        'statamic.static_caching.strategy' => 'half',
+        'statamic.static_caching.background_recache' => true,
+    ]);
+
+    $this->get('http://localhost:8001/draft?x=1')->assertNotFound();
+    Entry::findByUri('/draft', 'de')->published(true)->save();
+
+    $this->get('http://localhost:8001/draft?x=1')->assertStatus(301)
+        ->assertHeader('Location', 'http://localhost:8001/de/draft?x=1');
 });
 
 test('it leaves prefixed urls alone', function () {
