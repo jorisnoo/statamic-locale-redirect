@@ -17,8 +17,19 @@ class ServiceProvider extends AddonServiceProvider
         ], 'locale-redirect');
 
         if (config('statamic.routes.enabled')) {
-            // Statamic 5 creates this group after addon boot; push also initializes it.
-            $this->app->make(Router::class)->pushMiddlewareToGroup('statamic.web', LocaleRedirectMiddleware::class);
+            // Laravel calls this immediately and again after Statamic 5 finishes
+            // building the group. Keep the redirect inside the cache middleware
+            // so it can exclude a 404 before Statamic stores the response.
+            $this->app->booted(function () {
+                $router = $this->app->make(Router::class);
+                $group = $router->getMiddlewareGroups()['statamic.web'] ?? [];
+
+                $router->middlewareGroup('statamic.web', [
+                    ...array_diff($group, [LocaleRedirectMiddleware::class]),
+                    LocaleRedirectMiddleware::class,
+                ]);
+            });
+
             $this->app->extend(UrlExcluder::class, fn (UrlExcluder $excluder) => new RootUrlExcluder($excluder));
         }
     }

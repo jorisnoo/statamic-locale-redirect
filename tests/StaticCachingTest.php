@@ -61,3 +61,13 @@ test('only unclaimed migration misses bypass the static cache', function () {
     $this->get('http://localhost/missing')->assertNotFound();
     expect(isStaticallyCached('http://localhost/missing'))->toBeTrue();
 });
+
+test('retrying a missing old link never stores its 404 under the shared query key', function () {
+    config(['statamic.locale-redirect.redirect_unprefixed' => true]);
+
+    $this->get('/about?x=1')->assertNotFound();
+    expect(isStaticallyCached('http://localhost/about'))->toBeFalse();
+
+    $this->get('/about')->assertNotFound();
+    expect(isStaticallyCached('http://localhost/about'))->toBeFalse();
+});
