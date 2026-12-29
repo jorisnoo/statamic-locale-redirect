@@ -1,6 +1,7 @@
 <?php
 
 use Illuminate\Http\Request;
+use Statamic\Facades\Data;
 use Statamic\Facades\Site;
 use Statamic\StaticCaching\Cacher;
 use Statamic\StaticCaching\UrlExcluder;
@@ -60,6 +61,14 @@ test('only unclaimed migration misses bypass the static cache', function () {
     config(['statamic.locale-redirect.redirect_unprefixed' => false]);
     $this->get('http://localhost/missing')->assertNotFound();
     expect(isStaticallyCached('http://localhost/missing'))->toBeTrue();
+});
+
+test('a successful response at an unclaimed path stays cacheable', function () {
+    config(['statamic.locale-redirect.redirect_unprefixed' => true]);
+    Data::shouldReceive('findByRequestUrl')->once()->andReturn(response('Custom page'));
+
+    $this->get('/custom')->assertOk()->assertSee('Custom page');
+    expect(isStaticallyCached('http://localhost/custom'))->toBeTrue();
 });
 
 test('retrying a missing old link never stores its 404 under the shared query key', function () {

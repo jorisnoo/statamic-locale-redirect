@@ -1,9 +1,11 @@
 <?php
 
 use Illuminate\Contracts\Debug\ExceptionHandler;
+use Illuminate\Http\Request;
 use Statamic\Facades\Collection;
 use Statamic\Facades\Entry;
 use Statamic\Facades\Site;
+use Statamic\StaticCaching\Cacher;
 use Statamic\Testing\Concerns\PreventsSavingStacheItemsToDisk;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
@@ -48,6 +50,34 @@ test('it does not redirect unpublished entries', function () {
 
 test('it lets unknown urls fall through', function () {
     $this->get('/missing')->assertNotFound();
+});
+
+test('a page cached before the site moved redirects to its new prefix', function () {
+    config(['statamic.static_caching.strategy' => 'half']);
+    Site::get('de')->set('url', '/');
+    Entry::findByUri('/about', 'de')->set('template', 'welcome')->save();
+
+    $this->get('/about')->assertOk();
+    expect(app(Cacher::class)->hasCachedPage(Request::create('http://localhost/about')))->toBeTrue();
+
+    Site::get('de')->set('url', '/de');
+    $this->get('/about')->assertStatus(301)->assertRedirect('/de/about');
+    $this->head('/about')->assertStatus(301)->assertRedirect('/de/about');
+});
+
+test('a 404 cached on another port cannot hide a published old link', function () {
+    config([
+        'app.url' => 'http://localhost:8001',
+        'statamic.static_caching.strategy' => 'half',
+        'statamic.static_caching.ignore_query_strings' => false,
+    ]);
+
+    $other = 'http://localhost/about?x=1';
+    $this->get($other)->assertNotFound();
+    expect(app(Cacher::class)->hasCachedPage(Request::create($other)))->toBeTrue();
+
+    $this->get('http://localhost:8001/about?x=1')->assertStatus(301)
+        ->assertHeader('Location', 'http://localhost:8001/de/about?x=1');
 });
 
 test('an old link redirects as soon as its entry is published', function ($slug) {

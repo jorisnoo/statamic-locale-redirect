@@ -24,14 +24,9 @@ class UnprefixedUrlRedirectMiddleware
         $entry = Entry::findByUri('/' . ltrim($request->path(), '/'), $site->handle());
 
         if ($entry?->status() !== 'published') {
-            $response = $next($request);
+            $request->attributes->set(self::class, true);
 
-            // Publishing invalidates the prefixed URL, but not this old link.
-            if ($response->getStatusCode() === 404) {
-                RootUrlExcluder::excludeMigrationMiss($request);
-            }
-
-            return $response;
+            return $next($request);
         }
 
         // Move the route, not the destination of an entry's editorial redirect.
